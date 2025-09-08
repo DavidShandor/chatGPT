@@ -8,6 +8,7 @@ const isWatch = process.argv.includes("--watch");
 const entryPoints = {
   "content-script": "src/content-script.ts",
   "overlay/panel": "src/overlay/panel.ts",
+  "overlay/sidebar": "src/overlay/sidebar.ts", 
 };
 
 const buildOptions = {
@@ -28,6 +29,8 @@ async function copyStatic() {
 
   // CSS לפאנל נכנס ל-dist (נטען מתוך ה-html ב-web_accessible_resources)
   await fs.copyFile("src/overlay/panel.css", "dist/overlay/panel.css");
+
+  await fs.copyFile("src/overlay/sidebar.css", "dist/overlay/sidebar.css");
 
   // ה-HTML של הפאנל צריך להיות נגיש מהשורש כפי שהmanifest מצפה
   // (web_accessible_resources -> "overlay/panel.html")

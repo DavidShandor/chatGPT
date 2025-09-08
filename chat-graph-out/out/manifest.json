@@ -21,6 +21,8 @@
       "resources": [
         "dist/overlay/panel.js",
         "dist/overlay/panel.css",
+        "dist/overlay/sidebar.js",
+        "dist/overlay/sidebar.css",
         "overlay/panel.html"
       ],
       "matches": ["https://chat.openai.com/*", "https://chatgpt.com/*"]
