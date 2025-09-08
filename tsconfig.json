@@ -5,8 +5,6 @@
     "module": "ESNext",
     "moduleResolution": "Node",
     "strict": true,
-    "baseUrl": "./",
-    "paths": {},
     "outDir": "dist",
     "esModuleInterop": true
   },

@@ -1,189 +1,144 @@
-import { groupChatsHeuristically, type GroupedGraph, saveBranchName, getSavedBranchName } from "../utils/grouping";
+import { loadStore, saveStore } from "../utils/store";
+import { collectThreadLinksFromSidebar, fetchThreadSnapshot } from "../utils/crawl";
 
-const SHADOW_ID = "cg-under-chats";
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
+function colorFor(s: string) {
+  let h=0; for (let i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i)) >>> 0;
+  const hues = [210,260,340,140,30,190,280,20];
+  return `hsl(${hues[h%hues.length]} 70% 60%)`;
 }
 
-// אוסף צבעים לשורשים
-const PALETTE = ["#6b93ff","#a178ff","#ff8da1","#55c3a5","#f1b562","#7ec3f0","#d979f0","#9dd79a","#f28e62","#8e9eff"];
+export default function injectSidebar() {
+  const nav = document.querySelector('[data-testid="left-sidebar"]') || document.querySelector('nav[aria-label*="Chat"]');
+  if (!nav) return;
+  if (nav.querySelector("#cg-under-chats")) return;
 
-export default function injectSidebarUnderChats() {
-  // נסה לאתר את הפאנל השמאלי של ההיסטוריה (יכול להשתנות ע"פ דומ)
-  const mountTarget = findChatsSidebar();
-  if (!mountTarget) return;
-
-  // אל תזריק פעמיים
-  if (mountTarget.querySelector(`#${SHADOW_ID}`)) return;
-
-  // מארח + Shadow
-  const host = document.createElement("div");
-  host.id = SHADOW_ID;
-  host.style.marginTop = "8px";
+  const host = document.createElement("div"); host.id = "cg-under-chats";
   const shadow = host.attachShadow({ mode: "open" });
 
-  // טען CSS
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = chrome.runtime.getURL("overlay/sidebar.css");
   shadow.appendChild(link);
 
-  // מעטפת
-  const wrap = el("div", "cg-sidebar");
+  const box = document.createElement("div");
+  box.className = "cg-box";
+  shadow.appendChild(box);
 
-  const title = el("div", "cg-title");
-  title.innerHTML = `
-    <svg width="16" height="16" viewBox="0 0 24 24" style="flex:0 0 16px">
-      <path fill="#6b93ff" d="M4 4h16v10H7l-3 3z"/>
-    </svg>
-    עץ ענפים (Chat Graph)
-  `;
-  wrap.appendChild(title);
+  const title = document.createElement("div");
+  title.className = "cg-title";
+  title.textContent = "עץ ענפים + היסטוריה";
+  box.appendChild(title);
 
-  const search = el("input", "cg-search") as HTMLInputElement;
-  search.placeholder = "חיפוש...";
-  wrap.appendChild(search);
+  const actions = document.createElement("div");
+  actions.className = "cg-actions";
+  const idxBtn = document.createElement("button");
+  idxBtn.className = "cg-btn";
+  idxBtn.textContent = "Index history now";
+  const expBtn = document.createElement("button");
+  expBtn.className = "cg-btn";
+  expBtn.textContent = "Export JSON";
+  actions.append(idxBtn, expBtn);
+  box.appendChild(actions);
 
-  const rootsList = el("div", "cg-root-list");
-  wrap.appendChild(rootsList);
+  const list = document.createElement("div");
+  list.className = "cg-list";
+  box.appendChild(list);
 
-  shadow.appendChild(wrap);
-  mountTarget.appendChild(host);
-
-  // Build data פעם ראשונה + על שינויים
-  const rebuild = () => {
-    const grouped = groupChatsHeuristically();
-    renderRoots(rootsList, grouped, search.value);
+  // אירועים
+  idxBtn.onclick = async () => {
+    idxBtn.disabled = true; idxBtn.textContent = "Indexing…";
+    try {
+      const ids = collectThreadLinksFromSidebar();
+      let store = await loadStore();
+      for (const id of ids) {
+        try {
+          const snap = await fetchThreadSnapshot(id);
+          const t = store.threads[id] || { id, commits: [] };
+          store.threads[id] = { ...t, id, title: snap.title, commits: snap.commits };
+        } catch {}
+      }
+      await saveStore(store);
+      await render();
+    } finally {
+      idxBtn.disabled = false; idxBtn.textContent = "Index history now";
+    }
   };
-  rebuild();
 
-  // חיפוש
-  search.addEventListener("input", () => rebuild());
+  expBtn.onclick = async () => {
+    const store = await loadStore();
+    const blob = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "chat-graph-store.json"; a.click();
+    URL.revokeObjectURL(url);
+  };
 
-  // האזן לשינויים ב-DOM של רשימת הצ'אטים (כשנגללים/נטענים עוד)
-  const obs = new MutationObserver(() => rebuild());
-  obs.observe(mountTarget, { childList: true, subtree: true });
-}
+  // רנדר
+  const render = async () => {
+    list.innerHTML = "";
+    const store = await loadStore();
+    // “שורשים” = שיחות שיש להן ילדים
+    const roots = Object.values(store.threads).filter(t => (t.children?.length || 0) > 0);
 
-function renderRoots(container: HTMLElement, data: GroupedGraph, query: string) {
-  container.innerHTML = "";
+    if (roots.length === 0) {
+      const small = document.createElement("div");
+      small.className = "cg-small";
+      small.textContent = "עוד אין ענפים מזוהים. צור Branch, או לחץ 'Index history now' כדי לאנדקס היסטוריה של קומיטים לכל שיחה.";
+      list.appendChild(small);
+      return;
+    }
 
-  const q = (query || "").toLowerCase();
-  const rootEntries = Object.entries(data.roots);
+    roots.forEach(root => {
+      const row = document.createElement("div");
+      row.className = "cg-root";
+      const dot = document.createElement("div"); dot.className = "cg-dot"; dot.style.background = colorFor(root.id);
+      const name = document.createElement("div"); name.className = "cg-root-name"; name.textContent = root.title || root.id.slice(0,8);
+      const btn = document.createElement("button"); btn.className = "cg-btn"; btn.textContent = "ענפים";
+      btn.onclick = () => showBranches(btn, root);
+      row.append(dot, name, btn);
+      list.appendChild(row);
+    });
+  };
 
-  rootEntries.forEach(([rootKey, root], idx) => {
-    // סינון לפי חיפוש
-    const showRoot = !q ||
-      root.name.toLowerCase().includes(q) ||
-      root.branches.some(b => (getSavedBranchName(b.id, b.title) || b.title).toLowerCase().includes(q));
-    if (!showRoot) return;
+  function showBranches(anchor: HTMLElement, root: any) {
+    const card = document.createElement("div");
+    card.className = "cg-pop";
+    const title = document.createElement("div");
+    title.className = "cg-small";
+    title.textContent = "ענפים מ: " + (root.title || root.id.slice(0,8));
+    card.appendChild(title);
 
-    const item = el("div", "cg-root-item");
-    const dot = el("div", "cg-root-dot");
-    dot.setAttribute("style", `background:${PALETTE[idx % PALETTE.length]}`);
-    const name = el("div", "cg-root-name", root.name);
+    (root.children || []).forEach((c: any) => {
+      const row = document.createElement("div"); row.className = "cg-branch-row";
+      const a = document.createElement("div");
+      a.textContent = (c.threadId && c.threadId in cacheThreads) ? cacheThreads[c.threadId] : c.threadId.slice(0,8);
+      a.style.cursor = "pointer";
+      a.onclick = () => location.assign(`/c/${c.threadId}`);
+      const meta = document.createElement("div");
+      meta.className = "cg-small";
+      meta.textContent = "מקור: commit " + c.commitId.slice(0,7);
+      row.append(a, meta);
+      card.appendChild(row);
+    });
 
-    // פופאובר ענפים
-    const popWrap = el("div", "cg-branch-popover");
-    const btn = el("button", "cg-branches-btn");
-    btn.innerHTML = branchIcon();
-    popWrap.appendChild(btn);
+    document.body.appendChild(card);
+    const r = anchor.getBoundingClientRect();
+    card.style.top = `${r.top + window.scrollY}px`;
+    card.style.left = `${r.left + window.scrollX - 300}px`;
 
-    let opened = false;
-    let card: HTMLDivElement | null = null;
-
-    const open = () => {
-      if (opened) return;
-      opened = true;
-      card = el("div", "cg-branch-card") as HTMLDivElement;
-      const header = el("div", "cg-branch-header", "ענפים של: " + root.name);
-      const list = el("div", "cg-branch-list");
-
-      // רשימת ענפים
-      root.branches.forEach(b => {
-        const item = el("div", "cg-branch-item");
-        const displayName = getSavedBranchName(b.id, b.title) || b.title;
-
-        const nameEl = el("div", "cg-branch-name", displayName);
-        nameEl.title = displayName;
-        nameEl.onclick = () => {
-          // נווט לשיחה
-          if (b.href) window.location.assign(b.href);
-        };
-
-        const actions = el("div", "cg-branch-actions");
-
-        // rename
-        const renameBtn = el("button", "cg-btn", "שינוי שם");
-        renameBtn.onclick = () => {
-          const input = el("input", "cg-rename-input") as HTMLInputElement;
-          input.value = getSavedBranchName(b.id, b.title) || b.title;
-          // החלף זמנית את השם לשדה
-          item.innerHTML = "";
-          item.appendChild(input);
-          input.focus();
-          input.onkeydown = (e) => {
-            if (e.key === "Enter") {
-              saveBranchName(b.id, input.value.trim());
-              open(); // לרנדר מחדש
-            } else if (e.key === "Escape") open();
-          };
-          input.onblur = () => open();
-        };
-
-        actions.appendChild(renameBtn);
-        item.appendChild(nameEl);
-        item.appendChild(actions);
-        list.appendChild(item);
-      });
-
-      card.appendChild(header);
-      card.appendChild(list);
-      popWrap.appendChild(card);
-
-      // סגירה כשמקליקים בחוץ
-      const close = (ev: MouseEvent) => {
-        if (card && !card.contains(ev.target as Node) && ev.target !== btn) {
-          card.remove();
-          opened = false;
-          document.removeEventListener("click", close, true);
-        }
-      };
-      setTimeout(() => document.addEventListener("click", close, true), 0);
+    const close = (e: MouseEvent) => {
+      if (!card.contains(e.target as Node) && e.target !== anchor) {
+        card.remove();
+        document.removeEventListener("click", close, true);
+      }
     };
+    setTimeout(() => document.addEventListener("click", close, true), 0);
+  }
 
-    btn.onclick = (e) => {
-      e.stopPropagation();
-      if (!opened) open();
-    };
+  const cacheThreads: Record<string,string> = {};
+  (async () => {
+    const s = await loadStore();
+    Object.values(s.threads).forEach(t => { if (t.title) cacheThreads[t.id] = t.title; });
+  })();
 
-    item.appendChild(dot);
-    item.appendChild(name);
-    item.appendChild(popWrap);
-    container.appendChild(item);
-  });
-}
-
-function branchIcon() {
-  return `
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#5b6aa6" d="M7 6a2 2 0 1 0-2-2 2 2 0 0 0 2 2Zm10 14a2 2 0 1 0-2-2 2 2 0 0 0 2 2ZM7 13a2 2 0 1 0-2-2 2 2 0 0 0 2 2Zm3-6h4a3 3 0 0 1 3 3v2"/>
-    <path fill="none" stroke="#5b6aa6" stroke-width="2" d="M7 4v7c0 3 3 5 6 5h2"/>
-  </svg>`;
-}
-
-function findChatsSidebar(): HTMLElement | null {
-  // נסה כמה סלקטורים נפוצים; אם אין — חפש לפי טקסט "Chats"
-  const cand = document.querySelector('[data-testid="left-sidebar"]') as HTMLElement
-           || document.querySelector('nav[aria-label*="Chat"]') as HTMLElement
-           || document.querySelector('aside') as HTMLElement;
-  if (cand) return cand;
-
-  // Fallback: מצא אלמנט המכיל את טקסט "Chats"
-  const all = Array.from(document.querySelectorAll("*")) as HTMLElement[];
-  return all.find(el => el.textContent?.trim() === "Chats")?.parentElement as HTMLElement ?? null;
+  render();
 }
