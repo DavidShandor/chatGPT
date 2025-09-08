@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Chat Graph – Conversation Branches",
+  "version": "0.1.0",
+  "description": "מציג גרף ענפים של שיחות ChatGPT כמו git log --graph",
+  "icons": {
+    "16": "public/icon16.png",
+    "48": "public/icon48.png",
+    "128": "public/icon128.png"
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["https://chat.openai.com/*", "https://chatgpt.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://chat.openai.com/*", "https://chatgpt.com/*"],
+      "js": ["dist/content-script.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "dist/overlay/panel.js",
+        "dist/overlay/panel.css",
+        "overlay/panel.html"
+      ],
+      "matches": ["https://chat.openai.com/*", "https://chatgpt.com/*"]
+    }
+  ],
+  "action": {
+    "default_title": "Chat Graph"
+  }
+}

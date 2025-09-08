@@ -1,0 +1,22 @@
+#root {
+  font-family: system-ui, sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  padding: 8px;
+  border-bottom: 1px solid #eee;
+  background: #fff;
+}
+#search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 12px;
+}
+#graph {
+  flex: 1;
+  min-height: 0;
+}

@@ -1,0 +1,163 @@
+:host {
+  all: initial;
+  font-family: system-ui, sans-serif;
+  direction: rtl; /* עברית */
+}
+
+/* מעטפת הסיידבר */
+.cg-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin: 8px 12px;
+  border: 1px solid #e6e6e9;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+}
+
+/* כותרת */
+.cg-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: #222;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* חיפוש קצר */
+.cg-search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+/* רשימת שורשים */
+.cg-root-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 38vh;
+  overflow: auto;
+}
+
+/* פריט שורש */
+.cg-root-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: default;
+}
+
+.cg-root-item:hover {
+  background: #f6f7fb;
+}
+
+/* עיגול צבע לשורש */
+.cg-root-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: 0 0 10px;
+  outline: 2px solid rgba(0,0,0,0.05);
+}
+
+/* כותרת שורש */
+.cg-root-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1b1f2a;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* אייקון פתיחת ענפים */
+.cg-branches-btn {
+  all: unset;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 8px;
+}
+.cg-branches-btn:hover { background: #eceff7; }
+
+/* פופאובר ענפים */
+.cg-branch-popover {
+  position: relative;
+}
+
+.cg-branch-card {
+  position: absolute;
+  right: -4px; /* ברירת מחדל ב-RTL */
+  top: 28px;
+  width: 280px;
+  max-height: 42vh;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+  padding: 8px;
+  z-index: 100000;
+}
+
+.cg-branch-header {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.cg-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* פריט ענף */
+.cg-branch-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+.cg-branch-item:hover { background: #f7f8fb; }
+
+.cg-branch-name {
+  font-size: 12px;
+  color: #1b1f2a;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer;
+}
+
+.cg-branch-actions {
+  display: flex; gap: 6px;
+}
+
+/* כפתורים קטנים */
+.cg-btn {
+  all: unset;
+  font-size: 11px;
+  padding: 4px 6px;
+  border: 1px solid #d8dae1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.cg-btn:hover { background: #eef1f8; }
+
+/* אינפוט שינוי שם */
+.cg-rename-input {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+  border: 1px solid #cfd3df;
+  border-radius: 8px;
+}
